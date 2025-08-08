@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Memory Card Game 2.0</title>
+<style>
+  :root{
+    --bg:#0f0f12;
+    --panel:#141416;
+    --muted:#9aa0a6;
+    --accent:#0a7;
+    --card-front:#292929;
+    --card-back:#0a7;
+    --glass: rgba(255,255,255,0.03);
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;padding:0;
+    background: linear-gradient(180deg,var(--bg) 0%, #0b0b0c 100%);
+    color:#fff;
+    font-family: Inter, "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+  }
+
+  /* Top header */
+  header{
+    width:100%;
+    max-width:900px;
+    padding:18px 20px 8px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+  }
+  h1.title{margin:0;font-size:1.2rem;letter-spacing:0.6px}
+  .subtle{color:var(--muted);font-size:0.95rem}
+
+  /* Main container centered */
+  main{
+    width:100%;
+    max-width:900px;
+    padding:10px;
+    flex:1;
+    display:flex;
+    align-items:stretch;
+    justify-content:center;
+  }
+
+  /* Panels */
+  .panel {
+    width:100%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:14px;
+    padding:18px;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.45);
+  }
+
+  /* MENU */
+  #menu {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    width:100%;
+  }
+  #menu .group{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .btn {
+    background:var(--accent); border: none; color:#012;
+    padding:10px 18px;border-radius:10px;font-weight:600;
+    cursor:pointer;min-width:120px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.35);
+  }
+  .btn.secondary{background:transparent;color:#ddd;border:1px solid rgba(255,255,255,0.06)}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px dashed rgba(255,255,255,0.03)}
+  label.select{
+    display:flex;flex-direction:column;align-items:center;color:var(--muted);
+    font-size:0.95rem;padding:6px 10px;border-radius:8px;
+  }
+
+  /* Game area */
+  #game-area{display:none;width:100%}
+  #hud{
+    display:flex;gap:10px;align-items:center;justify-content:space-between;
+    margin-bottom:12px;flex-wrap:wrap;
+  }
+  .hud-left, .hud-right{display:flex;gap:10px;align-items:center}
+  .stat{
+    background:var(--glass);padding:8px 12px;border-radius:10px;color:var(--muted);
+    min-width:80px;text-align:center;font-weight:600;
+  }
+  #game-board{
+    display:grid;
+    gap:10px;
+    width:100%;
+    margin:0 auto;
+    touch-action: manipulation;
+  }
+
+  /* Card styling */
+  .card{
+    position:relative;
+    height:0;padding-bottom:100%;
+    border-radius:12px;overflow:visible;
+    perspective:800px;cursor:pointer;
+  }
+  .card-inner{
+    position:absolute;inset:0;border-radius:12px;
+    transform-style:preserve-3d;
+    transition: transform 450ms cubic-bezier(.2,.9,.3,1), box-shadow 200ms;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .card.flipped .card-inner{ transform: rotateY(180deg) scale(1.02); }
+  .card-front, .card-back{
+    position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;
+    display:flex;align-items:center;justify-content:center;font-size:2.4rem;
+  }
+  .card-front{
+    background:var(--card-front);
+    transform: rotateY(0deg);
+    box-shadow: inset 0 -6px 14px rgba(0,0,0,0.35);
+  }
+  .card-back{
+    transform: rotateY(180deg);
+    color:#012;
+    font-size:2.4rem;
+    font-weight:700;
+  }
+
+  /* match glow animation */
+  @keyframes glow {
+    0%{box-shadow:0 0 0 rgba(255,255,255,0)}
+    50%{box-shadow:0 6px 22px rgba(255,255,255,0.12)}
+    100%{box-shadow:0 0 0 rgba(255,255,255,0)}
+  }
+  .card.matched .card-inner{ animation: glow 700ms ease-in-out; transform:scale(1.03); }
+
+  /* small screens adjustments */
+  @media (max-width:700px){
+    .card-front,.card-back{font-size:2rem}
+  }
+  @media (max-width:420px){
+    .card-front,.card-back{font-size:1.6rem}
+    .btn{min-width:100px;padding:8px 12px}
+  }
+
+  /* footer copyright bottom center — fixed at bottom center */
+  footer{
+    width:100%;display:flex;justify-content:center;align-items:center;padding:14px 8px 26px;
+  }
+  .copyright{
+    color:var(--muted);font-size:0.95rem;text-align:center;
+  }
+
+  /* small decorative helpers */
+  .muted{color:var(--muted)}
+  .center{display:flex;align-items:center;justify-content:center}
+
+  /* confetti canvas (absolute overlay) */
+  #confettiCanvas{
+    position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:9999;
+  }
+
+  /* High scores list */
+  #scoresList{max-height:320px;overflow:auto;padding:6px 0}
+  .score-row{display:flex;justify-content:space-between;padding:8px;border-bottom:1px dashed rgba(255,255,255,0.03)}
+  .score-row small{color:var(--muted)}
+
+  /* tiny hint text */
+  .hint{font-size:0.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1 class="title">Memory Card Game 2.0</h1>
+  <div class="subtle">Make matches — beat the time — top the leaderboard</div>
+</header>
+
+<main>
+  <div class="panel" style="width:100%">
+
+    <!-- MENU -->
+    <div id="menu">
+      <h2 style="margin:4px 0 2px">Main Menu</h2>
+      <p class="hint">Choose difficulty and theme, then press Start.</p>
+
+      <div class="group" style="margin-top:8px">
+        <label class="select">
+          Difficulty
+          <select id="difficultySelect" style="margin-top:6px;padding:8px;border-radius:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.04)">
+            <option value="easy">Easy — 4 x 4</option>
+            <option value="medium">Medium — 4 x 6</option>
+            <option value="hard">Hard — 6 x 6</option>
+          </select>
+        </label>
+
+        <label class="select">
+          Theme
+          <select id="themeSelect" style="margin-top:6px;padding:8px;border-radius:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.04)">
+            <option value="green">Green (default)</option>
+            <option value="blue">Blue</option>
+            <option value="red">Red</option>
+            <option value="purple">Purple</option>
+            <option value="retro">Retro (pattern)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="group" style="margin-top:10px">
+        <button class="btn" id="startBtn">Start Game</button>
+        <button class="btn secondary" id="viewScoresBtn">High Scores</button>
+        <button class="btn ghost" id="creditsBtn">Credits</button>
+      </div>
+
+      <div id="scoresPanel" style="display:none;width:100%;margin-top:12px">
+        <h3 style="margin:8px 0 6px">Top Scores</h3>
+        <div id="scoresList"></div>
+        <div style="margin-top:10px" class="center">
+          <button class="btn secondary" id="closeScoresBtn">Close</button>
+        </div>
+      </div>
+
+      <div id="creditsPanel" style="display:none;margin-top:12px;text-align:center;color:var(--muted)">
+        <p style="margin:6px 0">Created by <strong>Efe Berk Ural</strong></p>
+        <p class="hint">Memory Card Game 2.0 — demo build</p>
+        <div style="margin-top:8px" class="center">
+          <button class="btn secondary" id="closeCreditsBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME AREA -->
+    <div id="game-area">
+      <div id="hud">
+        <div class="hud-left">
+          <div class="stat" id="moves">Moves: 0</div>
+          <div class="stat" id="time">Time: 0s</div>
+          <div class="stat" id="errors">Errors: 0</div>
+        </div>
+        <div class="hud-right">
+          <div class="stat" id="score">Score: 0</div>
+          <div class="stat muted" id="limitTag">Limit: —</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn secondary" id="restartBtn">Restart</button>
+            <button class="btn ghost" id="menuBtn">Return to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="game-board"></div>
+
+      <div id="message" style="margin-top:12px;text-align:center;font-size:1.05rem;min-height:28px"></div>
+    </div>
+
+  </div>
+</main>
+
+<canvas id="confettiCanvas"></canvas>
+
+<footer>
+  <div class="copyright">© Efe Berk Ural</div>
+</footer>
+
+<script>
+/* =========================
+   Game Data & Settings
+   ========================= */
+const EMOJI_SETS = {
+  default: ['🍎','🍌','🍇','🍉','🍒','🍑','🍓','🥝','🍍','🍐','🥭','🍋','🍊','🍈','🥥','🍆','🌽','🥕'],
+  animals: ['🐶','🐱','🐼','🦊','🦁','🐮','🐷','🐵','🐨','🐔','🦄','🐸','🐧','🐢','🐙','🐝','🦋','🐞'],
+  space: ['🚀','🪐','🌟','🌙','⭐','☄️','🛰️','👽','🔭','🛸','🌌','🪁','🛰️','✨','🪐','🪐','💫'],
+  retro: ['🎮','🕹️','💾','📼','📟','📺','🖥️','🎧','📀','🔋','🧩','⚙️','🔌','🧭','🗜️','🔒','🧷','🪀']
+};
+
+const THEME_BACK_COLORS = {
+  green: '#10b981', // teal/green
+  blue: '#0ea5e9',
+  red: '#ef4444',
+  purple: '#a78bfa',
+  retro: 'linear-gradient(135deg,#ffd166,#06d6a0)' // pattern-like
+};
+
+const DIFFICULTIES = {
+  easy:  {rows:4, cols:4, errorLimit:12},
+  medium:{rows:4, cols:6, errorLimit:8},
+  hard:  {rows:6, cols:6, errorLimit:5}
+};
+
+/* Game state */
+let selectedDifficulty = 'easy';
+let selectedTheme = 'green';
+let emojis = [];
+let cards = []; // shuffled
+let rows = 4, cols = 4;
+let moves = 0;
+let flipped = [];
+let matchedCount = 0;
+let errors = 0;
+let errorLimit = 12;
+let startTime = null;
+let timerInterval = null;
+let score = 0;
+let gameActive = false;
+
+/* DOM */
+const menu = document.getElementById('menu');
+const startBtn = document.getElementById('startBtn');
+const difficultySelect = document.getElementById('difficultySelect');
+const themeSelect = document.getElementById('themeSelect');
+const gameArea = document.getElementById('game-area');
+const gameBoard = document.getElementById('game-board');
+const movesEl = document.getElementById('moves');
+const timeEl = document.getElementById('time');
+const scoreEl = document.getElementById('score');
+const errorsEl = document.getElementById('errors');
+const limitTag = document.getElementById('limitTag');
+const messageEl = document.getElementById('message');
+const restartBtnEl = document.getElementById('restartBtn');
+const menuBtn = document.getElementById('menuBtn');
+const viewScoresBtn = document.getElementById('viewScoresBtn');
+const scoresPanel = document.getElementById('scoresPanel');
+const scoresList = document.getElementById('scoresList');
+const closeScoresBtn = document.getElementById('closeScoresBtn');
+const creditsBtn = document.getElementById('creditsBtn');
+const creditsPanel = document.getElementById('creditsPanel');
+const closeCreditsBtn = document.getElementById('closeCreditsBtn');
+const confettiCanvas = document.getElementById('confettiCanvas');
+
+/* High scores key */
+const HS_KEY = 'memory_game_highscores_v2';
+
+/* =========================
+   Utility Functions
+   ========================= */
+
+function shuffle(array){
+  for(let i=array.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [array[i],array[j]] = [array[j],array[i]];
+  }
+}
+
+function formatTime(secs){
+  const s = Math.floor(secs%60);
+  const m = Math.floor(secs/60);
+  return m>0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+/* =========================
+   Menu & Theme Handlers
+   ========================= */
+
+difficultySelect.addEventListener('change', e=>{
+  selectedDifficulty = e.target.value;
+});
+themeSelect.addEventListener('change', e=>{
+  selectedTheme = e.target.value;
+});
+
+startBtn.addEventListener('click', ()=> {
+  startGame(selectedDifficulty, selectedTheme);
+});
+
+viewScoresBtn.addEventListener('click', ()=> {
+  showScoresPanel();
+});
+closeScoresBtn.addEventListener('click', ()=> {
+  scoresPanel.style.display='none';
+});
+creditsBtn.addEventListener('click', ()=> {
+  creditsPanel.style.display='block';
+});
+closeCreditsBtn.addEventListener('click', ()=> {
+  creditsPanel.style.display='none';
+});
+
+/* =========================
+   Start / Setup Game
+   ========================= */
+function startGame(difficulty='easy', theme='green'){
+  // init state
+  selectedDifficulty = difficulty;
+  selectedTheme = theme;
+  const config = DIFFICULTIES[difficulty];
+  rows = config.rows; cols = config.cols;
+  errorLimit = config.errorLimit;
+
+  // pick emoji set based on grid size — choose from default sets
+  const pairs = (rows*cols)/2;
+  const pool = [...EMOJI_SETS.default, ...EMOJI_SETS.animals, ...EMOJI_SETS.retro, ...EMOJI_SETS.space];
+  shuffle(pool);
+  emojis = pool.slice(0, pairs);
+
+  cards = [...emojis, ...emojis];
+  shuffle(cards);
+
+  // layout grid
+  gameBoard.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  // reset counters
+  moves = 0; flipped=[]; matchedCount=0; errors=0; score=0;
+  movesEl.textContent = `Moves: ${moves}`;
+  errorsEl.textContent = `Errors: ${errors}`;
+  scoreEl.textContent = `Score: ${score}`;
+  limitTag.textContent = `Limit: ${errorLimit}`;
+  messageEl.textContent = '';
+
+  // theme application
+  applyTheme(selectedTheme);
+
+  // create cards
+  createCards();
+
+  // show game area, hide menu
+  menu.style.display = 'none';
+  gameArea.style.display = 'block';
+
+  // start timer
+  startTimer();
+
+  gameActive = true;
+}
+
+/* Apply theme: set CSS variables for card backs */
+function applyTheme(theme){
+  let color = THEME_BACK_COLORS[theme] || THEME_BACK_COLORS.green;
+  // If the theme is retro (gradient), then use gradient, otherwise color
+  const backEls = document.querySelectorAll('.card-back');
+  backEls.forEach(el => {
+    el.style.background = (theme === 'retro') ? color : color;
+    // text color for dark vs light backgrounds
+    el.style.color = (theme==='retro' || theme==='red' || theme==='blue' || theme==='green' ) ? '#012' : '#012';
+  });
+}
+
+/* Create card elements */
+function createCards(){
+  gameBoard.innerHTML = '';
+  for(let i=0;i<cards.length;i++){
+    const emoji = cards[i];
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.emoji = emoji;
+    card.dataset.index = i;
+
+    const inner = document.createElement('div');
+    inner.className = 'card-inner';
+
+    const front = document.createElement('div');
+    front.className = 'card-front';
+
+    // You can put a subtle pattern or icon on front
+    front.innerHTML = `<div style="opacity:0.06;font-size:1.6rem">❖</div>`;
+
+    const back = document.createElement('div');
+    back.className = 'card-back';
+    back.innerText = emoji;
+
+    // set background color according to theme now (some created after start)
+    if(selectedTheme==='retro') back.style.background = THEME_BACK_COLORS.retro;
+    else back.style.background = THEME_BACK_COLORS[selectedTheme] || THEME_BACK_COLORS.green;
+
+    inner.appendChild(front);
+    inner.appendChild(back);
+    card.appendChild(inner);
+
+    // interactions
+    card.addEventListener('click', onCardClick, {passive:true});
+    card.addEventListener('touchstart', onCardClick, {passive:true});
+
+    // add to board
+    gameBoard.appendChild(card);
+  }
+}
+
+/* =========================
+   Timer & Scoring
+   ========================= */
+
+function startTimer(){
+  startTime = Date.now();
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    const elapsed = Math.floor((Date.now()-startTime)/1000);
+    timeEl.textContent = `Time: ${formatTime(elapsed)}`;
+  }, 500);
+}
+
+function stopTimer(){
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+/* Score calculation helpers
+   - base for each match: 50 points
+   - time bonus: max(0, 300 - seconds) // encourages fast finish
+   - error penalty: 10 points per error
+   - final score computed when game ends
+*/
+function computeScore(final=false){
+  // during game, show running potential score:
+  // base points = matchedCount/2 * 50
+  const base = (matchedCount/2) * 50;
+  const seconds = Math.floor((Date.now()-startTime)/1000);
+  const timeBonus = Math.max(0, 300 - seconds);
+  const penalty = errors * 10;
+  const current = Math.max(0, base + timeBonus - penalty);
+  if(final){
+    // final calculation: reward fewer moves: small multiplier
+    const moveBonus = Math.max(0, 100 - (moves*2));
+    return Math.max(0, base + timeBonus + moveBonus - penalty);
+  }
+  return current;
+}
+
+/* =========================
+   Card Click / Match Logic
+   ========================= */
+function onCardClick(e){
+  if(!gameActive) return;
+  const card = e.currentTarget || e.target.closest('.card');
+  if(!card) return;
+  if(card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  if(flipped.length >= 2) return;
+
+  // Flip animation: add class
+  card.classList.add('flipped');
+  flipped.push(card);
+
+  // subtle scale pop
+  card.querySelector('.card-inner').style.transition = 'transform 220ms cubic-bezier(.2,.9,.3,1)';
+  setTimeout(()=> card.querySelector('.card-inner').style.transition = '', 250);
+
+  if(flipped.length === 2){
+    moves++;
+    movesEl.textContent = `Moves: ${moves}`;
+    // check match after a brief delay for UX
+    setTimeout(checkMatch, 420);
+  }
+}
+
+function checkMatch(){
+  const [a,b] = flipped;
+  if(!a || !b) { flipped = []; return; }
+  const same = a.dataset.emoji === b.dataset.emoji;
+  if(same){
+    // mark matched
+    a.classList.add('matched');
+    b.classList.add('matched');
+    matchedCount += 2;
+    flipped = [];
+    // small sparkle effect (CSS animation on inner)
+    a.querySelector('.card-inner').style.boxShadow = '0 12px 34px rgba(255,255,255,0.08)';
+    b.querySelector('.card-inner').style.boxShadow = '0 12px 34px rgba(255,255,255,0.08)';
+    setTimeout(()=> {
+      a.querySelector('.card-inner').style.boxShadow = '';
+      b.querySelector('.card-inner').style.boxShadow = '';
+    }, 700);
+
+    // update score live
+    score = computeScore(false);
+    scoreEl.textContent = `Score: ${score}`;
+
+    // check win
+    if(matchedCount === cards.length){
+      endGame(true);
+    }
+  } else {
+    // mismatch: flip back after short delay
+    errors++;
+    errorsEl.textContent = `Errors: ${errors}`;
+    // small shake animation for the mismatched cards
+    [a,b].forEach(card=>{
+      card.querySelector('.card-inner').style.transition = 'transform 120ms';
+      card.classList.add('shake');
+      setTimeout(()=> card.classList.remove('shake'), 260);
+    });
+
+    setTimeout(()=>{
+      a.classList.remove('flipped');
+      b.classList.remove('flipped');
+      flipped = [];
+    }, 700);
+
+    // check error limit
+    if(errors >= errorLimit){
+      // game over due to too many errors
+      setTimeout(()=> endGame(false, 'errorLimit'), 800);
+    }
+
+    // update score live (penalty reflected)
+    score = computeScore(false);
+    scoreEl.textContent = `Score: ${score}`;
+  }
+}
+
+/* =========================
+   End Game (win/lose) & High Scores
+   ========================= */
+function endGame(won, reason='win'){
+  gameActive = false;
+  stopTimer();
+  const finalScore = computeScore(true);
+  score = finalScore;
+  scoreEl.textContent = `Score: ${score}`;
+
+  if(won){
+    messageEl.innerHTML = `🎉 <strong>Congratulations!</strong> You finished in ${moves} moves and ${timeEl.textContent.replace('Time: ','')}.`;
+    // show confetti
+    launchConfetti();
+    // save to high scores
+    saveHighScore({score: finalScore, moves, time: Math.floor((Date.now()-startTime)/1000), difficulty:selectedDifficulty, date: new Date().toISOString()});
+    // show "return to menu" and "restart" buttons (they are always visible)
+  } else {
+    if(reason === 'errorLimit'){
+      messageEl.innerHTML = `☠️ Game Over — you exceeded the error limit (${errorLimit}).`;
+    } else {
+      messageEl.innerHTML = `Game Over.`;
+    }
+    // small flash red effect on board
+    gameBoard.style.transition = 'box-shadow 200ms';
+    gameBoard.style.boxShadow = '0 6px 30px rgba(255,0,0,0.12)';
+    setTimeout(()=> gameBoard.style.boxShadow = '', 900);
+  }
+}
+
+/* Save high score (keep top 10) */
+function saveHighScore(entry){
+  try{
+    const raw = localStorage.getItem(HS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    list.push(entry);
+    // sort desc
+    list.sort((a,b)=> b.score - a.score);
+    const trimmed = list.slice(0,10);
+    localStorage.setItem(HS_KEY, JSON.stringify(trimmed));
+    // update scoreboard panel if open
+    renderScores();
+  }catch(e){
+    console.warn('HS save failed', e);
+  }
+}
+
+/* =========================
+   High Scores Panel
+   ========================= */
+function showScoresPanel(){
+  renderScores();
+  scoresPanel.style.display = 'block';
+}
+
+function renderScores(){
+  scoresList.innerHTML = '';
+  const raw = localStorage.getItem(HS_KEY);
+  const list = raw ? JSON.parse(raw) : [];
+  if(list.length === 0){
+    scoresList.innerHTML = `<div class="muted center" style="padding:18px">No scores yet — finish a game to add one.</div>`;
+    return;
+  }
+  list.forEach((row,i)=>{
+    const r = document.createElement('div');
+    r.className = 'score-row';
+    r.innerHTML = `<div><strong>#${i+1}</strong> <small>${row.difficulty}</small></div>
+                   <div style="text-align:right"><div><strong>${row.score}</strong></div><small>${row.moves} moves • ${formatTime(row.time)}</small></div>`;
+    scoresList.appendChild(r);
+  });
+}
+
+/* =========================
+   Buttons: restart, menu
+   ========================= */
+restartBtnEl.addEventListener('click', ()=>{
+  // restart same difficulty & theme
+  startGame(selectedDifficulty, selectedTheme);
+});
+
+menuBtn.addEventListener('click', ()=>{
+  // stop and go back to menu
+  stopTimer();
+  gameActive = false;
+  gameArea.style.display = 'none';
+  menu.style.display = 'flex';
+  messageEl.textContent = '';
+});
+
+/* =========================
+   Confetti Implementation
+   lightweight canvas confetti — no lib
+   ========================= */
+const confetti = {
+  ctx: confettiCanvas.getContext('2d'),
+  pieces: [],
+  running:false,
+  resize(){
+    confettiCanvas.width = window.innerWidth * devicePixelRatio;
+    confettiCanvas.height = window.innerHeight * devicePixelRatio;
+    confettiCanvas.style.width = window.innerWidth + 'px';
+    confettiCanvas.style.height = window.innerHeight + 'px';
+    confetti.ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  },
+  spawn(count=80){
+    confetti.pieces = [];
+    const w = window.innerWidth, h = window.innerHeight;
+    for(let i=0;i<count;i++){
+      confetti.pieces.push({
+        x: Math.random()*w,
+        y: Math.random()*-h*0.5,
+        size: 6 + Math.random()*8,
+        wobble: Math.random()*100,
+        speed: 1 + Math.random()*4,
+        angle: Math.random()*Math.PI*2,
+        color: ['#ffd166','#06d6a0','#118ab2','#ef476f','#a78bfa'][Math.floor(Math.random()*5)],
+        tilt: Math.random()*0.5
+      });
+    }
+    confetti.running = true;
+    confetti.loop();
+  },
+  loop(){
+    if(!confetti.running) return;
+    const ctx = confetti.ctx;
+    ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+    confetti.pieces.forEach(p=>{
+      p.x += Math.cos(p.angle) * p.speed;
+      p.y += Math.sin(p.angle+0.3) * p.speed + 1;
+      p.angle += 0.02;
+      p.wobble += 0.1;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.sin(p.wobble)*0.2);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+      ctx.restore();
+    });
+    // remove if below screen
+    confetti.pieces = confetti.pieces.filter(p => p.y < window.innerHeight + 200);
+    if(confetti.pieces.length === 0){
+      confetti.running = false;
+      ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+      return;
+    }
+    requestAnimationFrame(confetti.loop);
+  }
+};
+
+function launchConfetti(){
+  confetti.resize();
+  confetti.spawn(90);
+}
+
+/* resize confetti canvas on window resize */
+window.addEventListener('resize', ()=> { if(confetti) confetti.resize(); });
+
+/* =========================
+   Init: render existing scores
+   ========================= */
+renderScores();
+confetti.resize();
+
+/* Accessibility: prevent double-tap zoom on iOS for quick taps */
+document.addEventListener('gesturestart', (e)=> e.preventDefault());
+
+</script>
+
+</body>
+</html>
